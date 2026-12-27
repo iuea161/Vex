@@ -1,0 +1,104 @@
+package dev.cbui.mixin;
+
+import dev.cbui.Cbui;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
+@Mixin(Minecraft.class)
+public abstract class MinecraftMixin {
+    @org.spongepowered.asm.mixin.Shadow private boolean fullscreen;
+    @org.spongepowered.asm.mixin.Unique private static final boolean CBUI$IS_MACOS =
+        System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
+    @ModifyVariable(method = "displayGuiScreen", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
+    private GuiScreen cbui$replaceMainMenu(GuiScreen screen) {
+        try { GuiScreen replaced = dev.cbui.gui.LukaPauseMenu.swap(Cbui.replaceScreen(screen)); dev.cbui.render.GuiBlur.onScreen(replaced); return replaced; }
+        catch (Throwable error) { Cbui.reportOnce("main-menu hook", error); return screen; }
+    }
+
+    /** Every left click in the world (vanilla calls this once per button press), so fast clicks are not missed between frames. */
+    @org.spongepowered.asm.mixin.injection.Inject(method="clickMouse", at=@At("HEAD"), require=0)
+    private void cbui$countClick(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { Cbui.leftClick(); }
+
+    /**
+     * F11 while the Borderless setting is on switches between the borderless window and a normal window (never exclusive fullscreen);
+     * the setting itself stays on and is turned off in the luka settings. With the setting off F11 is vanilla fullscreen.
+     */
+    @org.spongepowered.asm.mixin.injection.Inject(method="toggleFullscreen", at=@At("HEAD"), cancellable=true, require=0)
+    private void cbui$f11(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (!dev.cbui.config.GlobalOptions.borderless || dev.cbui.config.Borderless.internalToggle) return;
+        if (dev.cbui.config.Borderless.userToggle()) ci.cancel();
+    }
+
+    /** Background window: 30 FPS instead of burning the GPU. */
+    @org.spongepowered.asm.mixin.injection.Inject(method="getLimitFramerate", at=@At("RETURN"), cancellable=true, require=0)
+    private void cbui$unfocusedLimit(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> cir) {
+        // not while SubFrame renders a replay (it sets luka.rendering): a render must not slow down when the window is in the background
+        if (dev.cbui.config.GlobalOptions.unfocusedLimit && !org.lwjgl.opengl.Display.isActive() && cir.getReturnValue() > 30
+                && System.getProperty("luka.rendering") == null) cir.setReturnValue(30);
+    }
+
+    /** The window title: "Vex" instead of "Minecraft 1.8.9". */
+    @org.spongepowered.asm.mixin.injection.Inject(method="createDisplay", at=@At("RETURN"), require=0)
+    private void cbui$title(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { org.lwjgl.opengl.Display.setTitle("Vex"); if (dev.cbui.config.GlobalOptions.borderless) dev.cbui.config.Borderless.startup(); }
+
+    /** Once per frame: the Resolution setting (Video Settings). */
+    @org.spongepowered.asm.mixin.injection.Inject(method="runGameLoop", at=@At("HEAD"), require=0)
+    private void cbui$resolution(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        // Keep Minecraft's fullscreen flag in sync when macOS enters/leaves fullscreen via the green button or Ctrl+Cmd+F.
+        if (CBUI$IS_MACOS && org.lwjgl.opengl.Display.isCreated()) {
+            try {
+                boolean actual = org.lwjgl.opengl.Display.isFullscreen();
+                if (this.fullscreen != actual) this.fullscreen = actual;
+            } catch (Throwable ignored) {}
+        }
+        // Borderless also from here, so a borderless start waits for the game in the main menu too (the HUD tick only runs in a world)
+        if (dev.cbui.config.GlobalOptions.borderless) dev.cbui.config.Borderless.tick();
+        dev.cbui.config.Resolution.frame();
+        dev.cbui.feature.rawinput.RawInputModule.sync();
+        dev.cbui.input.FramePerspective.frame();
+    }
+
+    @org.spongepowered.asm.mixin.injection.Inject(method="runTick", at=@At("HEAD"), require=0)
+    private void cbui$tickBegin(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { dev.cbui.LiveProfile.tickBegin(); }
+
+    @org.spongepowered.asm.mixin.injection.Inject(method="runTick", at=@At("RETURN"), require=0)
+    private void cbui$tick(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { Cbui.tick(); dev.cbui.LiveProfile.tickEnd(); }
+
+    /** Carries over the previous lobby's server time until S03PacketTimeUpdate arrives so custom skies don't flash dawn. */
+    @org.spongepowered.asm.mixin.injection.Inject(
+        method="loadWorld(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V",
+        at=@At("HEAD"), require=0)
+    private void cbui$worldChangeTime(net.minecraft.client.multiplayer.WorldClient worldIn, String loadingMessage,
+        org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        dev.cbui.feature.skyclock.SkyClockModule.onWorldChange(((Minecraft)(Object)this).theWorld, worldIn);
+    }
+
+    /**
+     * Vanilla 1.8.9 calls Thread.yield() at the end of every frame in runGameLoop(). On macOS Apple Silicon,
+     * Thread.yield() (swtch_pri) depresses thread priority and causes 4-10 ms P-core stalls during active gameplay.
+     */
+    @org.spongepowered.asm.mixin.injection.Redirect(
+        method = "runGameLoop",
+        at = @At(value = "INVOKE", target = "Ljava/lang/Thread;yield()V"),
+        require = 0)
+    private void cbui$skipMacosFrameYield() {
+        if (CBUI$IS_MACOS) {
+            Minecraft mc = (Minecraft) (Object) this;
+            if (mc.theWorld != null && mc.currentScreen == null && org.lwjgl.opengl.Display.isActive()) {
+                return;
+            }
+        }
+        Thread.yield();
+    }
+
+    /** Debug mode (-Dluka.debug=true): one line a second of how the game is doing (report.DebugRecorder). */
+    @org.spongepowered.asm.mixin.injection.Inject(method="runGameLoop", at=@At("HEAD"), require=0)
+    private void cbui$debugFrame(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        dev.cbui.hud.module.FpsModule.recordFrame();
+        dev.cbui.LiveProfile.frame();
+        dev.cbui.report.DebugRecorder.frame();
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "luka21",
+  "version": "0.2.0",
+  "name": "Luka Client 1.21.11",
+  "description": "Zero-overhead Right-Shift PvP, HUD, QoL & Survival client for Minecraft 1.21.11 on Apple Silicon.",
+  "authors": ["Luka macOS"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.luka.mc21.LukaClient21"
+    ]
+  },
+  "mixins": [
+    "luka21.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "1.21.11",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "playertagger",
+  "version": "${version}",
+  "name": "Player Tagger & Sweat Radar",
+  "description": "Mark and categorize sweaty players and cheaters with multi-line overhead nametags, tab list indicators, shared cloud sync and step-by-step wizard.",
+  "authors": [
+    "Karl"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.karl.playertagger.PlayerTaggerMod"
+    ]
+  },
+  "mixins": [
+    "playertagger.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "1.8.9"
+  }
+}

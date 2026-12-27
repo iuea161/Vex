@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "luka26",
+  "version": "0.1.0",
+  "name": "Luka Client 26.4",
+  "description": "Right-Shift PvP, HUD, QoL & Survival menu for Minecraft 26.4 on Apple Silicon.",
+  "authors": ["Luka macOS"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.luka.mc26.LukaClient26"
+    ]
+  },
+  "mixins": [
+    "luka26.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.4",
+    "fabric-api": "*"
+  }
+}

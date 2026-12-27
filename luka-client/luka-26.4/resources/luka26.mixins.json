@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "dev.luka.mc26.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "MouseHandlerMixin",
+    "AbstractClientPlayerMixin",
+    "OptionInstanceMixin",
+    "DebugRendererMixin",
+    "ScreenEffectRendererMixin",
+    "ParticleEngineMixin",
+    "LoadingOverlayMixin",
+    "ScreenBackgroundMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "dev.luka.mc21.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractClientPlayerMixin",
+    "DebugRendererMixin",
+    "GameRendererMixin",
+    "LoadingOverlayMixin",
+    "MouseMixin",
+    "OptionInstanceMixin",
+    "ParticleEngineMixin",
+    "ScreenBackgroundMixin",
+    "ScreenEffectRendererMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

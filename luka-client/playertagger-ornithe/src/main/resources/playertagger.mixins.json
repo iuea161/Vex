@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "com.karl.playertagger.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "minVersion": "0.7.11",
+  "client": [
+    "EntityPlayerSPMixin",
+    "GuiChatMixin",
+    "GuiIngameMixin",
+    "MinecraftMixin",
+    "RenderPlayerMixin",
+    "RendererLivingEntityMixin",
+    "WorldMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
